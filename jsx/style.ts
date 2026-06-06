@@ -2,6 +2,8 @@ import * as UE from 'ue';
 import { ElementConverter } from '../converter';
 import { convertCssToStyles2 } from '../parsers/cssstyle_parser';
 import { clearInlineStylesForSource, parseInlineCss, registerInlineStyles } from '../parsers/inline_style_registry';
+import { parseKeyframes, stripKeyframesBlocks } from '../parsers/keyframes_parser';
+import { registerKeyframes, clearKeyframesForSource } from '../animation/animation_registry';
 
 let styleSourceCounter = 0;
 
@@ -51,10 +53,15 @@ export class StyleTagConverter extends ElementConverter {
 
     dispose(): void {
         clearInlineStylesForSource(this.sourceId);
+        clearKeyframesForSource(this.sourceId);
     }
 
     private registerCurrentStyles(): void {
-        const rules = parseInlineCss(this.cssText, convertCssToStyles2);
+        const keyframeRules = parseKeyframes(this.cssText);
+        registerKeyframes(this.sourceId, keyframeRules);
+
+        const cssWithoutKeyframes = stripKeyframesBlocks(this.cssText);
+        const rules = parseInlineCss(cssWithoutKeyframes, convertCssToStyles2);
         registerInlineStyles(this.sourceId, rules);
     }
 

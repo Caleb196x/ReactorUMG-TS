@@ -91,7 +91,7 @@ export function convertLengthUnitToSlateUnit(length: string | number | undefined
     } else if (normalized.endsWith("rem")) {
         const match = normalized.match(/([+-]?\d+(?:\.\d+)?)rem/);
         if (match) {
-            return parseFloat(match[1]) * numSize;
+            return parseFloat(match[1]) * 16;
         }
     } else if (normalized.endsWith("vh")) {
         return parseViewSize(normalized, true);

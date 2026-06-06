@@ -230,7 +230,7 @@ export function setupFontStyles(outer: UE.Object, font: UE.SlateFontInfo, fontSt
     }
 
     if (fontStyle?.wordSpacing) {
-        font.LetterSpacing = convertLengthUnitToSlateUnit(fontStyle?.wordSpacing, fontStyle);
+        console.warn('wordSpacing is not supported by UMG SlateFontInfo and will be ignored');
     }
 
     if (fontStyle?.outline) {

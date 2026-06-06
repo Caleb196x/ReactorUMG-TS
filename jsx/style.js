@@ -4,6 +4,8 @@ exports.StyleTagConverter = void 0;
 const converter_1 = require("../converter");
 const cssstyle_parser_1 = require("../parsers/cssstyle_parser");
 const inline_style_registry_1 = require("../parsers/inline_style_registry");
+const keyframes_parser_1 = require("../parsers/keyframes_parser");
+const animation_registry_1 = require("../animation/animation_registry");
 let styleSourceCounter = 0;
 class StyleTagConverter extends converter_1.ElementConverter {
     sourceId;
@@ -42,9 +44,13 @@ class StyleTagConverter extends converter_1.ElementConverter {
     }
     dispose() {
         (0, inline_style_registry_1.clearInlineStylesForSource)(this.sourceId);
+        (0, animation_registry_1.clearKeyframesForSource)(this.sourceId);
     }
     registerCurrentStyles() {
-        const rules = (0, inline_style_registry_1.parseInlineCss)(this.cssText, cssstyle_parser_1.convertCssToStyles2);
+        const keyframeRules = (0, keyframes_parser_1.parseKeyframes)(this.cssText);
+        (0, animation_registry_1.registerKeyframes)(this.sourceId, keyframeRules);
+        const cssWithoutKeyframes = (0, keyframes_parser_1.stripKeyframesBlocks)(this.cssText);
+        const rules = (0, inline_style_registry_1.parseInlineCss)(cssWithoutKeyframes, cssstyle_parser_1.convertCssToStyles2);
         (0, inline_style_registry_1.registerInlineStyles)(this.sourceId, rules);
     }
     extractCssText(props) {

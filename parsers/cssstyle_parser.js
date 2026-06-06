@@ -232,8 +232,11 @@ function convertCssToStyles2(css) {
     // Split by semicolons to get individual declarations
     const declarations = cleanCss.split(';').filter(decl => decl.trim() !== '');
     for (const declaration of declarations) {
-        // Split each declaration into property and value
-        const [property, value] = declaration.split(':').map(part => part.trim());
+        const colonIndex = declaration.indexOf(':');
+        if (colonIndex === -1)
+            continue;
+        const property = declaration.slice(0, colonIndex).trim();
+        const value = declaration.slice(colonIndex + 1).trim();
         if (property && value) {
             // Convert kebab-case to camelCase
             const camelCaseProperty = property.replace(/-([a-z])/g, (match, letter) => letter.toUpperCase());

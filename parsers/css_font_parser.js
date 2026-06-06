@@ -215,7 +215,7 @@ function setupFontStyles(outer, font, fontStyle) {
         font.LetterSpacing = (0, css_length_parser_1.convertLengthUnitToSlateUnit)(fontStyle?.letterSpacing, fontStyle);
     }
     if (fontStyle?.wordSpacing) {
-        font.LetterSpacing = (0, css_length_parser_1.convertLengthUnitToSlateUnit)(fontStyle?.wordSpacing, fontStyle);
+        console.warn('wordSpacing is not supported by UMG SlateFontInfo and will be ignored');
     }
     if (fontStyle?.outline) {
         const outlineResult = parseOutline(fontStyle?.outline, fontStyle);

@@ -86,44 +86,38 @@ function parseTransform(transform, translate, rotate) {
         const values = translate.trim().split(' ');
         const x = values[0] || '0px';
         const y = values[1] || '0px';
-        const contactValues = { translateX: (0, css_length_parser_1.convertLengthUnitToSlateUnit)(x, {}), translateY: (0, css_length_parser_1.convertLengthUnitToSlateUnit)(y, {}) };
-        transformParts = { ...transformParts, ...contactValues };
+        result.translation.X = (0, css_length_parser_1.convertLengthUnitToSlateUnit)(x, {});
+        result.translation.Y = (0, css_length_parser_1.convertLengthUnitToSlateUnit)(y, {});
     }
     if (rotate) {
-        // Match both simple angle format and axis-specific rotation format
-        // Examples: "45deg", "x 10deg", "y 4rad", "z 90grad"
         const axisMatch = rotate.match(/^([xyz])?\s*(-?\d*\.?\d+)(deg|rad|turn|grad)?$/);
         if (!axisMatch) {
-            return;
+            // unable to parse, skip
         }
-        // If there's an axis specified (x, y, z), we only care about z-axis for 2D transforms
-        // For x and y rotations, we would ignore them as they're not applicable in 2D UMG
-        const axis = axisMatch[1];
-        if (axis === 'x' || axis === 'y') {
-            return; // Skip x and y axis rotations for 2D transforms
+        else {
+            const axis = axisMatch[1];
+            if (axis !== 'x' && axis !== 'y') {
+                const value = (0, utils_1.safeParseFloat)(axisMatch[2]);
+                const unit = axisMatch[3] || 'deg';
+                let angle = 0;
+                switch (unit) {
+                    case 'rad':
+                        angle = value * 180 / Math.PI;
+                        break;
+                    case 'turn':
+                        angle = value * 360;
+                        break;
+                    case 'grad':
+                        angle = value * 0.9;
+                        break;
+                    case 'deg':
+                    default:
+                        angle = value;
+                        break;
+                }
+                result.angle = angle;
+            }
         }
-        // fixme@Caleb196x: 45deg这种形式是否能正确解析？？
-        const value = (0, utils_1.safeParseFloat)(axisMatch[2]);
-        const unit = axisMatch[3] || 'deg';
-        // Convert to degrees based on unit
-        let angle = 0;
-        switch (unit) {
-            case 'rad':
-                angle = value * 180 / Math.PI;
-                break;
-            case 'turn':
-                angle = value * 360;
-                break;
-            case 'grad':
-                angle = value * 0.9;
-                break;
-            case 'deg':
-            default:
-                angle = value;
-                break;
-        }
-        const contactValues = { rotate: angle };
-        transformParts = { ...transformParts, ...contactValues };
     }
     /* c8 ignore end */
     transformParts.forEach(part => {
@@ -189,9 +183,8 @@ function parseTransform(transform, translate, rotate) {
                 // [0 0 1 ]
                 result.scale.X = (0, utils_1.safeParseFloat)(values[0]); // a - scale x
                 result.scale.Y = (0, utils_1.safeParseFloat)(values[3]); // d - scale y
-                // Convert skew matrix values to angles in degrees (-90 to 90)
-                result.shear.X = Math.max(-90, Math.min(90, (0, utils_1.safeParseFloat)(values[2])) * 180 / Math.PI); // c - skew x angle
-                result.shear.Y = Math.max(-90, Math.min(90, (0, utils_1.safeParseFloat)(values[1])) * 180 / Math.PI); // b - skew y angle
+                result.shear.X = Math.atan((0, utils_1.safeParseFloat)(values[2])) * 180 / Math.PI; // c - skew x angle
+                result.shear.Y = Math.atan((0, utils_1.safeParseFloat)(values[1])) * 180 / Math.PI; // b - skew y angle
                 result.translation.X = (0, utils_1.safeParseFloat)(values[4]); // tx - translate x
                 result.translation.Y = (0, utils_1.safeParseFloat)(values[5]); // ty - translate y
                 break;
@@ -200,8 +193,8 @@ function parseTransform(transform, translate, rotate) {
                 // Only use the 2D transformation components
                 result.scale.X = (0, utils_1.safeParseFloat)(values[0]); // a - scale x
                 result.scale.Y = (0, utils_1.safeParseFloat)(values[5]); // d - scale y
-                result.shear.X = Math.max(-90, Math.min(90, (0, utils_1.safeParseFloat)(values[4])) * 180 / Math.PI); // c - skew x angle
-                result.shear.Y = Math.max(-90, Math.min(90, (0, utils_1.safeParseFloat)(values[1])) * 180 / Math.PI); // b - skew y angle
+                result.shear.X = Math.atan((0, utils_1.safeParseFloat)(values[4])) * 180 / Math.PI; // c - skew x angle
+                result.shear.Y = Math.atan((0, utils_1.safeParseFloat)(values[1])) * 180 / Math.PI; // b - skew y angle
                 result.translation.X = (0, utils_1.safeParseFloat)(values[12]); // tx - translate x
                 result.translation.Y = (0, utils_1.safeParseFloat)(values[13]); // ty - translate y
                 break;
@@ -340,10 +333,12 @@ function parseVisibility(visibility, hitTest) {
         switch (hitTest) {
             case 'self-invisible':
                 result = UE.ESlateVisibility.SelfHitTestInvisible;
+                break;
             case 'self-children-invisible':
                 result = UE.ESlateVisibility.HitTestInvisible;
+                break;
             default:
-                result = UE.ESlateVisibility.Visible;
+                break;
         }
     }
     return result;

@@ -35,12 +35,23 @@ function parseBackgroundLayer(layer) {
         state.color = colorMatch[1];
         layer = layer.slice(0, colorMatch.index).trim();
     }
-    // 拆分 token（处理带空格的图片）
+    // 拆分所有 token（包括 url() 和普通关键字/数值）
     const tokens = [];
-    const regex = /(url\([^)]+\))/g;
+    const regex = /(url\([^)]+\))|(\/)|([^\s/]+)/g;
     let match;
     while ((match = regex.exec(layer)) !== null) {
-        tokens.push(match[1]);
+        const urlToken = match[1];
+        const slashToken = match[2];
+        const plainToken = match[3];
+        if (urlToken) {
+            tokens.push(urlToken);
+        }
+        else if (slashToken) {
+            tokens.push(slashToken);
+        }
+        else if (plainToken) {
+            tokens.push(plainToken);
+        }
     }
     // 解析其他属性
     let positionBuffer = [];
@@ -49,25 +60,24 @@ function parseBackgroundLayer(layer) {
         if (token.startsWith('url(') || token.match(/^[\w-]+\(/)) {
             state.image = token;
         }
-        else if (token === '/') {
-            hasSlash = true;
-        }
-        else if (hasSlash) {
-            state.size = token;
-            hasSlash = false;
-        }
         else if (token in REPEAT_KEYWORDS) {
             state.repeat = token;
         }
         else if (token in ATTACHMENT_KEYWORDS) {
             state.attachment = token;
         }
+        else if (token === '/') {
+            hasSlash = true;
+            positionBuffer.push(token);
+        }
+        else if (hasSlash) {
+            positionBuffer.push(token);
+        }
         else if (POSITION_KEYWORDS.has(token) || token.match(/^[\d%.]+$/)) {
             positionBuffer.push(token);
         }
     });
     // 处理位置/尺寸
-    // fixme@Caleb196x: 解析的有点问题
     if (positionBuffer.length > 0) {
         const slashIndex = positionBuffer.indexOf('/');
         if (slashIndex > -1) {
@@ -284,7 +294,6 @@ function parsePositionThreeAndFourValueRules(parts, result) {
  */
 function parseBackgroundPosition(backgroundPosition) {
     const parts = backgroundPosition.split(/[\s,]+/).filter(p => p !== "");
-    console.log(parts);
     let result = {
         horizontal: UE.EHorizontalAlignment.HAlign_Center,
         vertical: UE.EVerticalAlignment.VAlign_Center,
@@ -380,7 +389,6 @@ function parseBackgroundImage(backgroundImage, backgroundSize) {
             }
         }
         else if (sizeValues.length === 2) {
-            brush.Tiling = UE.ESlateBrushTileType.Both;
             brush.ImageSize.X = Number(sizeValues[0]);
             brush.ImageSize.Y = Number(sizeValues[1]);
         }

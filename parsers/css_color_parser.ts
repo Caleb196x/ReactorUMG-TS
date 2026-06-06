@@ -206,8 +206,7 @@ const namedColors: Record<string, RGBA> = {
   violet: { r: 238, g: 130, b: 238, a: 1 },
   wheat: { r: 245, g: 222, b: 179, a: 1 },
   whitesmoke: { r: 245, g: 245, b: 245, a: 1 },
-  yellowgreen: { r: 154, g: 205, b: 50, a: 1 },
-  darkorcid: { r: 153, g: 50, b: 204, a: 1 }
+  yellowgreen: { r: 154, g: 205, b: 50, a: 1 }
 };
 
 /**

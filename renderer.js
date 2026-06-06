@@ -4,6 +4,11 @@ exports.ReactorUMG = void 0;
 const Reconciler = require("react-reconciler");
 const UE = require("ue");
 const converter_1 = require("./converter");
+const transition_parser_1 = require("./parsers/transition_parser");
+const animation_parser_1 = require("./parsers/animation_parser");
+const cssstyle_parser_1 = require("./parsers/cssstyle_parser");
+const TweenEngine = require("./animation/tween_engine");
+const animation_registry_1 = require("./animation/animation_registry");
 const REACT_ELEMENT_TYPE = typeof Symbol === 'function' ? Symbol.for('react.element') : 0;
 function isReactElement(value) {
     return value && typeof value === 'object' && value.$$typeof === REACT_ELEMENT_TYPE;
@@ -199,6 +204,16 @@ class RootContainer {
         this.widgetTree.RootWidget = null;
     }
 }
+function checkAnimatableChange(oldStyle, newStyle, specs) {
+    for (const spec of specs) {
+        for (const prop of spec.properties) {
+            if (oldStyle[prop] !== undefined && newStyle[prop] !== undefined && oldStyle[prop] !== newStyle[prop]) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
 const hostConfig = {
     getRootHostContext() { return {}; },
     //CanvasPanel()的parentHostContext是getRootHostContext返回值; 累加父元素class以便后代样式解析
@@ -242,6 +257,22 @@ const hostConfig = {
     },
     commitUpdate(instance, updatePayload, type, oldProps, newProps) {
         try {
+            const oldStyle = (0, cssstyle_parser_1.getAllStyles)(type, oldProps);
+            const newStyle = (0, cssstyle_parser_1.getAllStyles)(type, newProps);
+            const transitionSpecs = (0, transition_parser_1.parseTransitionProps)(newProps);
+            const animationSpec = (0, animation_parser_1.parseAnimationProps)(newStyle);
+            if (animationSpec && animationSpec.name) {
+                const keyframeRule = (0, animation_registry_1.getKeyframeRule)(animationSpec.name);
+                if (keyframeRule && keyframeRule.keyframes.length >= 2) {
+                    TweenEngine.createAnimation(instance.native, instance.converter, type, animationSpec, keyframeRule.keyframes);
+                }
+            }
+            if (transitionSpecs.length > 0 && instance.native) {
+                const hasAnimatableChange = checkAnimatableChange(oldStyle, newStyle, transitionSpecs);
+                if (hasAnimatableChange) {
+                    TweenEngine.createTransition(instance.native, instance.converter, type, transitionSpecs, oldStyle, newStyle);
+                }
+            }
             instance.update(oldProps, newProps);
         }
         catch (e) {

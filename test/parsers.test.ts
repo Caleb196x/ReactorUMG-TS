@@ -46,6 +46,13 @@ import {
   setupFontStyles,
   hasFontStyles,
 } from '../parsers/css_font_parser';
+import { transformInterpolate } from '../animation/interpolators';
+import {
+  createAnimation,
+  getActiveTweenCount,
+  shutdown,
+  tick,
+} from '../animation/tween_engine';
 import { ImageLoader } from '../misc/image_loader';
 import * as UE from 'ue';
 
@@ -238,7 +245,7 @@ describe('parser modules', () => {
         whiteSpace: 'nowrap',
       });
       expect(fontInfo.Size).to.equal(18);
-      expect(fontInfo.LetterSpacing).to.equal(5);
+      expect(fontInfo.LetterSpacing).to.equal(3);
       expect(outer.AutoWrapText).to.be.false;
     });
 
@@ -315,6 +322,14 @@ describe('parser modules', () => {
       expect(props.image).to.exist;
     });
 
+    it('keeps slash-delimited background size in shorthand', () => {
+      (ImageLoader as any).loadTextureFromImagePath = (path: string) => ({ texturePath: path });
+      const result = parseBackground('url("/x.jpg") left top / 20 30 no-repeat');
+      expect(result.image.ImageSize.X).to.equal(20);
+      expect(result.image.ImageSize.Y).to.equal(30);
+      expect(result.position).to.exist;
+    });
+
     it('parses background size keywords', () => {
       const cover = parseBackgroundImage('url("/cover.png")', 'cover');
       expect(cover?.Tiling).to.equal(UE.ESlateBrushTileType.NoTile);
@@ -379,7 +394,7 @@ describe('parser modules', () => {
       expect(rotate.Angle).to.equal(180);
 
       expect(parseVisibility('hidden')).to.equal(UE.ESlateVisibility.Hidden);
-      expect(parseVisibility('visible', 'self-children-invisible')).to.equal(UE.ESlateVisibility.Visible);
+      expect(parseVisibility('visible', 'self-children-invisible')).to.equal(UE.ESlateVisibility.HitTestInvisible);
     });
 
     it('covers additional transform and visibility branches', () => {
@@ -390,7 +405,7 @@ describe('parser modules', () => {
       expect(parseTranslate(undefined as any).Translation.X).to.equal(0);
       expect(parseRotate('bad').Angle).to.equal(0);
       expect(parseVisibility('collapse')).to.equal(UE.ESlateVisibility.Collapsed);
-      expect(parseVisibility('visible', 'self-invisible')).to.equal(UE.ESlateVisibility.Visible);
+      expect(parseVisibility('visible', 'self-invisible')).to.equal(UE.ESlateVisibility.SelfHitTestInvisible);
 
       const complex = parseTransform('matrix(1,2,3,4,5,6) skew(10deg 5deg)');
       expect(complex?.Shear.X).to.not.equal(undefined);
@@ -404,6 +419,86 @@ describe('parser modules', () => {
       expect(multi?.Translation.Y).to.equal(7);
       expect(multi?.Scale.X).to.equal(1);
       expect(multi?.Scale.Y).to.equal(4);
+    });
+  });
+
+  describe('animation runtime', () => {
+    afterEach(() => {
+      shutdown();
+    });
+
+    it('interpolates CSS transform strings through parsed widget transforms', () => {
+      const mid = transformInterpolate('translateX(0px) rotate(0deg)', 'translateX(20px) rotate(90deg)', 0.5);
+      expect(mid.translation.X).to.equal(10);
+      expect(mid.angle).to.equal(45);
+    });
+
+    it('treats animation duration as per-iteration and keeps infinite animations active', () => {
+      const realNow = Date.now;
+      let currentMs = 0;
+      Date.now = () => currentMs;
+
+      try {
+        const finiteWidget: any = { RenderOpacity: 0 };
+        createAnimation(
+          finiteWidget,
+          null,
+          'div',
+          {
+            name: 'fade',
+            duration: 1,
+            easing: 'linear',
+            delay: 0,
+            iterationCount: 2,
+            direction: 'normal',
+            fillMode: 'forwards',
+            playState: 'running',
+          },
+          [
+            { offset: 0, styles: { opacity: '0' } },
+            { offset: 1, styles: { opacity: '1' } },
+          ]
+        );
+
+        currentMs = 1500;
+        tick();
+        expect(finiteWidget.RenderOpacity).to.equal(0.5);
+        expect(getActiveTweenCount()).to.equal(1);
+
+        currentMs = 2100;
+        tick();
+        expect(finiteWidget.RenderOpacity).to.equal(1);
+        expect(getActiveTweenCount()).to.equal(0);
+
+        const infiniteWidget: any = { RenderOpacity: 0 };
+        currentMs = 0;
+        createAnimation(
+          infiniteWidget,
+          null,
+          'div',
+          {
+            name: 'pulse',
+            duration: 1,
+            easing: 'linear',
+            delay: 0,
+            iterationCount: 0,
+            direction: 'normal',
+            fillMode: 'none',
+            playState: 'running',
+          },
+          [
+            { offset: 0, styles: { opacity: '0' } },
+            { offset: 1, styles: { opacity: '1' } },
+          ]
+        );
+
+        currentMs = 5250;
+        tick();
+        expect(infiniteWidget.RenderOpacity).to.equal(0.25);
+        expect(getActiveTweenCount()).to.equal(1);
+      } finally {
+        Date.now = realNow;
+      }
     });
   });
 });

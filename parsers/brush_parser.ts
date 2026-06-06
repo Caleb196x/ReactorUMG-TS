@@ -88,8 +88,8 @@ export function parseBrush(imageStyle: ImageStyle) : UE.SlateBrush {
         const imageSize = imageStyle?.imageSize;
         if (imageSize) {
             brush.ImageSize = new UE.DeprecateSlateVector2D();
-            imageSize.x = imageSize.x;
-            imageSize.y = imageSize.y;
+            brush.ImageSize.X = imageSize.x;
+            brush.ImageSize.Y = imageSize.y;
         }
     }
 
